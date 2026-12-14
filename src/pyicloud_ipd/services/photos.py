@@ -306,10 +306,16 @@ class PhotoLibrary:
 
         request = self.session.post(url, data=json_data, headers={"Content-type": "text/plain"})
         response = request.json()
-        indexing_state = response["records"][0]["fields"]["state"]["value"]
+        fields = response["records"][0]["fields"]
+        indexing_state = fields["state"]["value"]
         if indexing_state != "FINISHED":
+            # Name the state and Apple's error: RUNNING clears with time, while
+            # FAILED with a missing CPLContainerRelation index never does.
+            error = (fields.get("error") or {}).get("value")
             raise PyiCloudServiceNotActivatedException(
-                ("Apple iCloud Photo Library has not finished indexing yet"), None
+                f"Apple iCloud Photo Library has not finished indexing yet "
+                f"(zone {self.zone_id.get('zoneName')}, state {indexing_state}, error {error})",
+                None,
             )
 
     @property
